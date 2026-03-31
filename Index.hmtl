@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🚽 Smart Toilet — Analyse Santé IA</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #0f0f1a;
+    --border: #1e1e3a;
+    --accent: #00ff88;
+    --accent2: #ffaa00;
+    --danger: #ff3366;
+    --poop: #8B4513;
+    --poop-light: #c8722a;
+    --pee: #FFD700;
+    --text: #e0e0ff;
+    --glow: 0 0 20px rgba(0,255,136,0.4);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; width:100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body::after {
+    content:''; position:fixed; inset:0;
+    background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
+    pointer-events:none; z-index:1000;
+  }
+
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image: linear-gradient(rgba(0,255,136,0.03) 1px,transparent 1px), linear-gradient(90deg,rgba(0,255,136,0.03) 1px,transparent 1px);
+    background-size:40px 40px; pointer-events:none;
+  }
+
+  /* ===== APP SHELL ===== */
+  .app-shell {
+    display:flex; flex-direction:column;
+    min-height:100vh; width:100%;
+    position:relative; z-index:1;
+  }
+
+  @media (min-width:900px) {
+    .app-shell { flex-direction:row; height:100vh; overflow:hidden; }
+
+    .left-panel {
+      width:320px; min-width:280px; flex-shrink:0;
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      padding:28px 22px;
+      border-right:1px solid var(--border);
+      background:rgba(12,12,22,0.9);
+      height:100vh; position:sticky; top:0;
+    }
+
+    .right-panel {
+      flex:1; height:100vh;
+      overflow-y:auto; padding:32px 40px 40px;
+      display:flex; flex-direction:column;
+    }
+  }
+
+  @media (max-width:899px) {
+    .left-panel {
+      display:flex; flex-direction:column;
+      align-items:center; padding:22px 18px 16px;
+      border-bottom:1px solid var(--border);
+    }
+    .right-panel { padding:18px 14px 40px; }
+  }
+
+  /* ===== HEADER ===== */
+  .header { text-align:center; margin-bottom:20px; animation:fadeInDown 0.8s ease; }
+
+  .logo-icon { font-size:clamp(2rem,4vw,2.6rem); display:block; margin-bottom:4px; }
+
+  .logo {
+    font-family:'Orbitron',sans-serif;
+    font-size:clamp(1.2rem,2.5vw,1.7rem);
+    font-weight:900; letter-spacing:4px;
+    background:linear-gradient(135deg,#00ff88,#FFD700,#c8722a);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    filter:drop-shadow(0 0 18px rgba(0,255,136,0.4));
+  }
+
+  .tagline {
+    color:rgba(255,255,255,0.3); font-size:0.58rem;
+    letter-spacing:2px; margin-top:5px; text-transform:uppercase;
+  }
+
+  /* ===== TOILET ===== */
+  .toilet-zone {
+    display:flex; justify-content:center; align-items:center;
+    margin:10px 0; position:relative; height:210px; flex-shrink:0;
+  }
+
+  .toilet-svg-wrap {
+    position:relative; filter:drop-shadow(0 0 25px rgba(0,255,136,0.12)); transition:filter 0.3s;
+  }
+
+  .toilet-svg-wrap.active { animation:toiletPulse 0.5s ease infinite alternate; }
+
+  @keyframes toiletPulse {
+    from{filter:drop-shadow(0 0 30px rgba(0,255,136,0.4))}
+    to  {filter:drop-shadow(0 0 70px rgba(0,255,136,0.9))}
+  }
+
+  .scan-beam {
+    position:absolute; left:50%; transform:translateX(-50%);
+    width:145px; height:4px;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);
+    border-radius:2px; top:50px; opacity:0; box-shadow:0 0 14px var(--accent);
+  }
+
+  .scan-beam.scanning { animation:scanBeam 1.4s ease-in-out infinite; }
+
+  @keyframes scanBeam {
+    0%  {top:50px;opacity:1}
+    100%{top:200px;opacity:0.2}
+  }
+
+  .bubbles { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); width:80px; height:80px; pointer-events:none; }
+  .bubble  { position:absolute; border-radius:50%; opacity:0; }
+  .bubble.active { animation:bubbleRise 1.5s ease-in infinite; }
+  .bubble:nth-child(1){width:12px;height:12px;left:10px;animation-delay:0s}
+  .bubble:nth-child(2){width:8px;height:8px;left:35px;animation-delay:.3s}
+  .bubble:nth-child(3){width:14px;height:14px;left:55px;animation-delay:.6s}
+  .bubble:nth-child(4){width:6px;height:6px;left:20px;animation-delay:.9s}
+  .bubble:nth-child(5){width:10px;height:10px;left:45px;animation-delay:1.2s}
+
+  @keyframes bubbleRise {
+    0%  {bottom:0;opacity:.8;transform:scale(1)}
+    100%{bottom:80px;opacity:0;transform:scale(.3)}
+  }
+
+  /* ===== SELECTOR ===== */
+  .selector { display:flex; gap:10px; justify-content:center; margin:8px 0 10px; flex-wrap:wrap; width:100%; }
+
+  .sel-btn {
+    font-family:'Space Mono',monospace; font-size:0.85rem;
+    padding:11px 20px; border:2px solid var(--border);
+    background:var(--panel); color:rgba(255,255,255,0.45);
+    cursor:pointer; border-radius:4px; transition:all 0.2s;
+    letter-spacing:1px; text-transform:uppercase; flex:1; min-width:100px;
+  }
+
+  .sel-btn.poop { border-color:var(--poop); color:var(--poop-light); }
+  .sel-btn.poop:hover,.sel-btn.poop.selected {
+    background:var(--poop); color:#fff;
+    box-shadow:0 0 20px rgba(139,69,19,0.6); border-color:var(--poop-light);
+  }
+
+  .sel-btn.pee { border-color:#8B7300; color:var(--pee); }
+  .sel-btn.pee:hover,.sel-btn.pee.selected {
+    background:#8B7300; color:#000;
+    box-shadow:0 0 20px rgba(255,215,0,0.6); border-color:var(--pee);
+  }
+
+  .analyze-btn {
+    width:100%; font-family:'Orbitron',sans-serif; font-size:0.82rem; font-weight:700;
+    padding:15px; border:2px solid var(--accent); background:transparent;
+    color:var(--accent); cursor:pointer; letter-spacing:3px; text-transform:uppercase;
+    border-radius:4px; transition:all 0.3s;
+    box-shadow:0 0 14px rgba(0,255,136,0.12),inset 0 0 14px rgba(0,255,136,0.03);
+  }
+
+  .analyze-btn:hover:not(:disabled) {
+    background:var(--accent); color:#000; box-shadow:var(--glow); transform:translateY(-2px);
+  }
+
+  .analyze-btn:disabled { opacity:0.32; cursor:not-allowed; }
+
+  /* ===== LEFT FOOTER (desktop only) ===== */
+  .left-footer {
+    text-align:center; margin-top:14px; padding-top:12px;
+    border-top:1px solid var(--border);
+    font-size:0.5rem; color:rgba(255,255,255,0.12);
+    letter-spacing:1.5px; line-height:1.9; width:100%;
+  }
+
+  @media (max-width:899px) { .left-footer { display:none; } }
+
+  /* ===== RIGHT — LOADING ===== */
+  .loading-panel {
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:8px; padding:26px; display:none; text-align:center; margin-bottom:18px;
+  }
+  .loading-panel.show { display:block; }
+
+  .loading-title {
+    font-family:'Orbitron',monospace; font-size:0.78rem;
+    color:var(--accent); letter-spacing:3px; margin-bottom:16px;
+    animation:blink 1s infinite;
+  }
+
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+  .progress-bar-wrap {
+    background:#111; border:1px solid var(--border); border-radius:3px; height:10px; overflow:hidden; margin:10px 0;
+  }
+
+  .progress-bar {
+    height:100%; width:0%;
+    background:linear-gradient(90deg,var(--accent),#00ccff);
+    box-shadow:0 0 10px var(--accent); transition:width 0.2s ease; border-radius:3px;
+  }
+
+  .log-messages {
+    text-align:left; font-size:0.66rem; color:rgba(0,255,136,0.68);
+    margin-top:12px; height:75px; overflow:hidden; font-style:italic;
+  }
+
+  .log-line { margin:3px 0; animation:logFade 0.3s ease; }
+  @keyframes logFade{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+
+  /* ===== RIGHT — INTRO ===== */
+  .intro-placeholder {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    flex:1; text-align:center; color:rgba(255,255,255,0.08);
+    font-size:0.68rem; letter-spacing:2px; text-transform:uppercase;
+    padding:40px 20px; min-height:280px;
+  }
+
+  .intro-placeholder .big-icon { font-size:3.5rem; margin-bottom:14px; opacity:0.12; }
+
+  /* ===== RIGHT — RESULTS ===== */
+  .results-panel { display:none; animation:resultsReveal 0.6s cubic-bezier(0.23,1,0.32,1); }
+  .results-panel.show { display:block; }
+
+  @keyframes resultsReveal{from{opacity:0;transform:translateY(22px) scale(0.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+  .score-hero {
+    background:var(--panel); border:1px solid var(--border); border-radius:12px;
+    padding:26px; text-align:center; margin-bottom:14px; position:relative; overflow:hidden;
+  }
+
+  .score-hero::before {
+    content:''; position:absolute; inset:0;
+    background:radial-gradient(ellipse at top,rgba(0,255,136,0.07),transparent 60%); pointer-events:none;
+  }
+
+  .score-label {
+    font-family:'Orbitron',monospace; font-size:0.62rem;
+    letter-spacing:4px; color:rgba(255,255,255,0.3); margin-bottom:7px; text-transform:uppercase;
+  }
+
+  .score-number {
+    font-family:'Orbitron',monospace;
+    font-size:clamp(3.2rem,9vw,6rem);
+    font-weight:900; line-height:1; margin:7px 0; transition:color 0.5s;
+  }
+
+  .score-number.great{color:var(--accent);text-shadow:0 0 40px rgba(0,255,136,0.6)}
+  .score-number.good {color:#88ff00;text-shadow:0 0 40px rgba(136,255,0,0.6)}
+  .score-number.meh  {color:var(--accent2);text-shadow:0 0 40px rgba(255,170,0,0.6)}
+  .score-number.bad  {color:var(--danger);text-shadow:0 0 40px rgba(255,51,102,0.6)}
+
+  .score-verdict {
+    font-family:'Orbitron',monospace; font-size:clamp(0.82rem,2.2vw,1.2rem);
+    font-weight:700; margin:7px 0 4px; letter-spacing:2px;
+  }
+
+  .score-comment {
+    color:rgba(255,255,255,0.48); font-size:0.76rem;
+    font-style:italic; max-width:480px; margin:0 auto; line-height:1.6;
+  }
+
+  /* METRICS */
+  .metrics {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr));
+    gap:9px; margin-bottom:14px;
+  }
+
+  .metric-card {
+    background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:14px;
+    transition:border-color 0.3s,box-shadow 0.3s;
+  }
+
+  .metric-card:hover { border-color:rgba(0,255,136,0.22); box-shadow:0 0 14px rgba(0,255,136,0.07); }
+  .metric-icon { font-size:1.2rem; margin-bottom:5px; }
+  .metric-name { font-size:0.58rem; letter-spacing:2px; color:rgba(255,255,255,0.32); text-transform:uppercase; margin-bottom:3px; }
+  .metric-value { font-family:'Orbitron',monospace; font-size:0.95rem; font-weight:700; }
+  .metric-bar-wrap { margin-top:7px; background:#111; border-radius:2px; height:4px; overflow:hidden; }
+  .metric-bar { height:100%; border-radius:2px; transition:width 1s cubic-bezier(0.23,1,0.32,1); width:0%; }
+
+  /* CONSEIL */
+  .conseil-panel { background:var(--panel); border:1px solid; border-radius:8px; padding:16px 20px; margin-bottom:14px; }
+  .conseil-title { font-family:'Orbitron',monospace; font-size:0.62rem; letter-spacing:3px; margin-bottom:9px; text-transform:uppercase; }
+  .conseil-text  { font-size:0.8rem; line-height:1.8; color:rgba(255,255,255,0.7); }
+
+  /* BRISTOL */
+  .bristol-panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:18px 20px; margin-bottom:14px; }
+  .bristol-title { font-family:'Orbitron',monospace; font-size:0.62rem; letter-spacing:3px; color:rgba(255,255,255,0.3); text-transform:uppercase; margin-bottom:14px; }
+  .bristol-scale { display:flex; flex-direction:column; gap:6px; }
+
+  .bristol-item {
+    display:flex; align-items:center; gap:9px; padding:8px 11px;
+    border-radius:6px; border:1px solid transparent; transition:all 0.3s; opacity:0.4; position:relative;
+  }
+
+  .bristol-item.active-type { opacity:1; border-color:rgba(255,255,255,0.1); background:rgba(255,255,255,0.03); }
+
+  @keyframes pulse-text{from{opacity:.5}to{opacity:1}}
+
+  .bristol-num { font-family:'Orbitron',monospace; font-size:0.75rem; font-weight:700; min-width:18px; text-align:center; color:rgba(255,255,255,0.4); }
+  .bristol-item.active-type .bristol-num { color:#fff; }
+  .bristol-visual { font-size:1.1rem; min-width:24px; text-align:center; }
+  .bristol-info  { flex:1; }
+  .bristol-name  { font-size:0.7rem; font-weight:700; color:rgba(255,255,255,0.6); margin-bottom:1px; }
+  .bristol-item.active-type .bristol-name { color:#fff; }
+  .bristol-desc  { font-size:0.58rem; color:rgba(255,255,255,0.28); }
+  .bristol-item.active-type .bristol-desc { color:rgba(255,255,255,0.52); }
+  .bristol-dot   { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+  /* JUICE */
+  .juice-panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:18px 20px; margin-bottom:14px; }
+  .juice-title  { font-family:'Orbitron',monospace; font-size:0.62rem; letter-spacing:3px; color:rgba(255,255,255,0.3); text-transform:uppercase; margin-bottom:4px; }
+  .juice-subtitle { font-size:0.65rem; color:rgba(255,255,255,0.22); margin-bottom:16px; font-style:italic; }
+  .juice-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(105px,1fr)); gap:9px; }
+
+  .juice-card {
+    border-radius:8px; border:1px solid rgba(255,255,255,0.06);
+    padding:11px 7px 9px; text-align:center; position:relative; transition:all 0.3s; opacity:0.32;
+  }
+
+  .juice-card.juice-match { opacity:1; border-width:2px; transform:translateY(-3px); }
+  .juice-card.juice-close { opacity:0.58; }
+  .juice-glass { width:38px; height:50px; margin:0 auto 7px; }
+  .juice-glass svg { width:100%; height:100%; }
+  .juice-name { font-size:0.62rem; font-weight:700; color:rgba(255,255,255,0.72); margin-bottom:2px; }
+  .juice-card.juice-match .juice-name { color:#fff; }
+  .juice-hydration { font-size:0.52rem; letter-spacing:0.5px; color:rgba(255,255,255,0.28); text-transform:uppercase; }
+
+  .juice-match-badge {
+    position:absolute; top:-10px; left:50%; transform:translateX(-50%);
+    background:var(--pee); color:#000;
+    font-family:'Orbitron',monospace; font-size:0.46rem; font-weight:700;
+    letter-spacing:1px; padding:2px 7px; border-radius:20px; white-space:nowrap;
+    animation:pulse-text 1.2s ease infinite alternate;
+  }
+
+  /* FUN FACT */
+  .fun-fact {
+    background:rgba(255,170,0,0.05); border:1px solid rgba(255,170,0,0.2);
+    border-radius:8px; padding:13px 17px; margin-bottom:14px;
+    font-size:0.74rem; color:rgba(255,255,255,0.55); line-height:1.6;
+  }
+
+  .fun-fact strong {
+    color:var(--accent2); font-family:'Orbitron',monospace;
+    font-size:0.58rem; letter-spacing:2px; display:block; margin-bottom:4px;
+  }
+
+  /* RESET */
+  .reset-btn {
+    display:block; width:100%; max-width:280px; margin:6px auto 0; padding:10px;
+    font-family:'Space Mono',monospace; font-size:0.72rem;
+    border:1px solid var(--border); background:transparent;
+    color:rgba(255,255,255,0.3); cursor:pointer; letter-spacing:2px; border-radius:4px;
+    transition:all 0.2s; text-transform:uppercase;
+  }
+
+  .reset-btn:hover { border-color:rgba(255,255,255,0.22); color:rgba(255,255,255,0.6); background:rgba(255,255,255,0.03); }
+
+  /* MOBILE FOOTER */
+  .footer {
+    text-align:center; padding:14px 0 8px;
+    font-size:0.52rem; color:rgba(255,255,255,0.12);
+    letter-spacing:2px; border-top:1px solid var(--border);
+    line-height:1.9; margin-top:auto;
+  }
+
+  @media (min-width:900px) { .footer { display:none; } }
+
+  /* RIGHT PANEL scrollbar */
+  .right-panel::-webkit-scrollbar { width:3px; }
+  .right-panel::-webkit-scrollbar-track { background:transparent; }
+  .right-panel::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+  /* ANIMATIONS */
+  @keyframes fadeInDown{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes fadeInUp  {from{opacity:0;transform:translateY(12px)}  to{opacity:1;transform:translateY(0)}}
+
+  .emoji-float {
+    position:fixed; font-size:2rem; pointer-events:none;
+    animation:floatUp 3s ease-out forwards; z-index:999;
+  }
+
+  @keyframes floatUp{
+    0%  {opacity:1;transform:translateY(0) rotate(0deg) scale(1)}
+    100%{opacity:0;transform:translateY(-200px) rotate(720deg) scale(0.2)}
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ===== LEFT PANEL ===== -->
+  <div class="left-panel">
+
+    <div class="header">
+      <span class="logo-icon">🚽</span>
+      <div class="logo">SMART TOILET</div>
+      <div class="tagline">Intelligence Artificielle au Service de vos Intestins</div>
+    </div>
+
+    <div class="toilet-zone">
+      <div class="toilet-svg-wrap" id="toiletWrap">
+        <div class="scan-beam" id="scanBeam"></div>
+        <svg width="195" height="225" viewBox="0 0 220 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="55" y="10" width="110" height="70" rx="8" fill="#1a1a2e" stroke="#2e2e4e" stroke-width="2"/>
+          <rect x="65" y="18" width="90" height="54" rx="5" fill="#0f0f1a"/>
+          <circle cx="110" cy="45" r="12" fill="#1e1e3a" stroke="#2e2e4e" stroke-width="1.5"/>
+          <circle cx="110" cy="45" r="7" fill="#2a2a4a"/>
+          <ellipse cx="110" cy="145" rx="72" ry="50" fill="#1a1a2e" stroke="#2e2e4e" stroke-width="2"/>
+          <ellipse cx="110" cy="145" rx="62" ry="43" fill="#0a0a12"/>
+          <path d="M 42 145 Q 40 210 110 215 Q 180 210 178 145 Z" fill="#1a1a2e" stroke="#2e2e4e" stroke-width="2"/>
+          <ellipse cx="110" cy="175" rx="48" ry="22" fill="#0d1a26" opacity="0.9"/>
+          <ellipse cx="110" cy="173" rx="40" ry="16" fill="#0a1520" opacity="0.7"/>
+          <ellipse cx="95" cy="170" rx="12" ry="4" fill="rgba(0,255,136,0.06)" transform="rotate(-20 95 170)"/>
+          <rect x="85" y="210" width="50" height="20" rx="5" fill="#1a1a2e" stroke="#2e2e4e" stroke-width="1.5"/>
+          <rect x="75" y="225" width="70" height="10" rx="5" fill="#141420" stroke="#1e1e3a" stroke-width="1"/>
+          <circle cx="155" cy="30" r="5" fill="#00ff88" opacity="0.8">
+            <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite"/>
+          </circle>
+          <line x1="75" y1="30" x2="135" y2="30" stroke="rgba(0,255,136,0.15)" stroke-width="1"/>
+          <line x1="75" y1="38" x2="135" y2="38" stroke="rgba(0,255,136,0.1)"  stroke-width="1"/>
+          <line x1="75" y1="46" x2="115" y2="46" stroke="rgba(0,255,136,0.1)"  stroke-width="1"/>
+          <rect x="30" y="130" width="8" height="25" rx="2" fill="#1e1e3a" stroke="#2e2e4e"/>
+          <circle cx="34" cy="133" r="2" fill="#ff3366" opacity="0.6">
+            <animate attributeName="opacity" values="0.6;0.1;0.6" dur="1.5s" repeatCount="indefinite"/>
+          </circle>
+          <rect x="182" y="130" width="8" height="25" rx="2" fill="#1e1e3a" stroke="#2e2e4e"/>
+          <circle cx="186" cy="133" r="2" fill="#00ff88" opacity="0.6">
+            <animate attributeName="opacity" values="0.6;0.1;0.6" dur="1.8s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
+        <div class="bubbles" id="bubbles">
+          <div class="bubble"></div><div class="bubble"></div><div class="bubble"></div>
+          <div class="bubble"></div><div class="bubble"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="selector">
+      <button class="sel-btn poop" id="btnPoop" onclick="selectType('poop')">💩 Caca</button>
+      <button class="sel-btn pee"  id="btnPee"  onclick="selectType('pee')">🫗 Pipi</button>
+    </div>
+
+    <button class="analyze-btn" id="analyzeBtn" onclick="startAnalysis()" disabled>
+      ⚡ LANCER L'ANALYSE
+    </button>
+
+    <div class="left-footer">
+      SMART TOILET v4.2.0 — 847 biomarqueurs en temps réel<br>
+      Technologie IA brevetée • Capteurs spectrographiques
+    </div>
+  </div>
+
+  <!-- ===== RIGHT PANEL ===== -->
+  <div class="right-panel" id="rightPanel">
+
+    <div class="loading-panel" id="loadingPanel">
+      <div class="loading-title" id="loadingTitle">ANALYSE EN COURS...</div>
+      <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="log-messages" id="logMessages"></div>
+    </div>
+
+    <div class="intro-placeholder" id="introPlaceholder">
+      <div class="big-icon">🔬</div>
+      Sélectionnez un type d'analyse<br>et lancez le diagnostic
+    </div>
+
+    <div class="results-panel" id="resultsPanel">
+
+      <div class="score-hero">
+        <div class="score-label">Score de Santé — Smart Toilet™</div>
+        <div class="score-number" id="scoreNumber">--</div>
+        <div style="font-size:0.62rem;color:rgba(255,255,255,0.22);margin:-4px 0 7px">/100</div>
+        <div class="score-verdict" id="scoreVerdict"></div>
+        <div class="score-comment" id="scoreComment"></div>
+      </div>
+
+      <div class="metrics" id="metricsGrid"></div>
+
+      <div class="conseil-panel" id="conseilPanel">
+        <div class="conseil-title" id="conseilTitle">💡 Recommandations IA</div>
+        <div class="conseil-text" id="conseilText"></div>
+      </div>
+
+      <div class="bristol-panel" id="bristolPanel" style="display:none">
+        <div class="bristol-title">📊 Échelle de Bristol — Votre Position</div>
+        <div class="bristol-scale" id="bristolScale"></div>
+      </div>
+
+      <div class="juice-panel" id="juicePanel" style="display:none">
+        <div class="juice-title">🧃 Comparateur de Couleur — Votre Pipi Ressemble À...</div>
+        <div class="juice-subtitle">Basé sur l'analyse chromatique de votre urine</div>
+        <div class="juice-grid" id="juiceGrid"></div>
+      </div>
+
+      <div class="fun-fact">
+        <strong>📡 Le Saviez-vous ?</strong>
+        <span id="funFactText"></span>
+      </div>
+
+      <button class="reset-btn" onclick="reset()">↩ Nouvelle Analyse</button>
+    </div>
+
+    <div class="footer">
+      SMART TOILET v4.2.0 — IA intestinale • 847 biomarqueurs • Technologie brevetée
+    </div>
+  </div>
+
+</div>
+
+<script>
+let selectedType = null;
+
+/* ================================================================
+   DATA — 4 catégories, probabilité égale (25% chacune)
+   Scores : great 76-100 | good 51-75 | meh 26-50 | bad 0-25
+================================================================ */
+const POOP_DATA = [
+  {
+    id:"great", min:76, max:100, verdictClass:"great",
+    verdict:"💎 INTESTINS D'EXCEPTION",
+    comment:"Vos selles sont dignes d'une exposition au Louvre. Les gastro-entérologues en rêvent la nuit. Félicitations.",
+    conseil:"Continuez exactement ce que vous faites. Fibres, hydratation, et vos intestins restent des champions. Vous êtes un modèle pour l'humanité.",
+    metrics:[
+      {icon:"🌈",name:"Couleur",      value:"Marron Parfait", bar:95,  color:"#8B4513"},
+      {icon:"📐",name:"Consistance",  value:"Type 4 (Idéal)", bar:100, color:"#00ff88"},
+      {icon:"⚖️",name:"Densité",      value:"Optimale",       bar:88,  color:"#00ccff"},
+      {icon:"🌊",name:"Flottaison",   value:"Coule (Bien)",   bar:92,  color:"#0088ff"},
+    ],
+    bristolType:4,
+    funFact:"Le type 4 sur l'échelle de Bristol est le Saint Graal de la gastro-entérologie : saucisse lisse, sans fissures. Vous l'avez atteint. On vous envie sincèrement."
+  },
+  {
+    id:"good", min:51, max:75, verdictClass:"good",
+    verdict:"✅ EN BONNE SANTÉ",
+    comment:"Vos intestins bossent bien. Pas parfait, mais votre côlon mérite une mention honorable et une petite tape dans le dos.",
+    conseil:"Un peu plus de fibres et d'eau et vous montez dans la catégorie supérieure. Votre microbiome vous remercie.",
+    metrics:[
+      {icon:"🌈",name:"Couleur",      value:"Marron Correct", bar:75, color:"#aa6622"},
+      {icon:"📐",name:"Consistance",  value:"Type 3-4",       bar:78, color:"#88ff00"},
+      {icon:"⚖️",name:"Densité",      value:"Correcte",       bar:70, color:"#00ccff"},
+      {icon:"🌊",name:"Flottaison",   value:"Normale",        bar:72, color:"#0088ff"},
+    ],
+    bristolType:3,
+    funFact:"Un adulte produit en moyenne 150 à 200g de selles par jour. Sur une vie entière, ça représente environ 5 tonnes. Vous avez fabriqué 5 tonnes de caca. Impressionnant."
+  },
+  {
+    id:"meh", min:26, max:50, verdictClass:"meh",
+    verdict:"⚠️ BILAN MITIGÉ",
+    comment:"Vos selles lancent un appel à l'aide. Pas catastrophique, mais vos intestins ont un avis à donner et il n'est pas super positif.",
+    conseil:"Buvez plus d'eau. Mangez des légumes. Bougez un peu. Et peut-être évitez la pizza-kebab à 2h du matin. Votre côlon s'en souvient.",
+    metrics:[
+      {icon:"🌈",name:"Couleur",      value:"Approximatif",   bar:50, color:"#ffaa00"},
+      {icon:"📐",name:"Consistance",  value:"Type 5-6",       bar:45, color:"#ffaa00"},
+      {icon:"⚖️",name:"Densité",      value:"Variable",       bar:55, color:"#ffaa00"},
+      {icon:"🌊",name:"Flottaison",   value:"Flotte (hmm)",   bar:40, color:"#ffaa00"},
+    ],
+    bristolType:5,
+    funFact:"Le stress affecte directement le microbiome intestinal. Si vous avez un bilan mitigé, c'est peut-être votre patron qui est en cause. Quelque chose à creuser."
+  },
+  {
+    id:"bad", min:0, max:25, verdictClass:"bad",
+    verdict:"🚨 DIARRHÉE DÉTECTÉE",
+    comment:"Vos intestins ont déclenché l'alarme rouge. La consistance est très préoccupante. Restez près des toilettes — Smart Toilet™ vous surveille.",
+    conseil:"Hydratez-vous immédiatement avec de l'eau et des boissons électrolytiques. Évitez les aliments gras. Si la diarrhée persiste plus de 48h, consultez un médecin.",
+    metrics:[
+      {icon:"🌈",name:"Couleur",      value:"Inhabituelle",   bar:20, color:"#ff3366"},
+      {icon:"📐",name:"Consistance",  value:"Type 6-7",       bar:10, color:"#ff3366"},
+      {icon:"⚖️",name:"Densité",      value:"Très liquide",   bar:15, color:"#ff3366"},
+      {icon:"🌊",name:"Flottaison",   value:"Tout coule",     bar:18, color:"#ff3366"},
+    ],
+    bristolType:7,
+    funFact:"La diarrhée fait perdre eau et électrolytes à grande vitesse. Le remède le plus efficace reste la réhydratation orale : eau + sel + sucre. Simple, économique, redoutablement efficace."
+  }
+];
+
+const PEE_DATA = [
+  {
+    id:"great", min:76, max:100, verdictClass:"great",
+    verdict:"💎 PIPI DE CHAMPION",
+    comment:"Votre urine est cristalline, équilibrée et franchement belle. Parfaitement hydraté(e). Vos reins vous adressent un câlin.",
+    conseil:"Continuez à boire 1,5 à 2L d'eau par jour. Vos reins filtrent 180L de sang quotidiennement pour vous. Le minimum c'est de les respecter.",
+    metrics:[
+      {icon:"🎨",name:"Couleur",      value:"Paille Clair",   bar:98, color:"#FFD700"},
+      {icon:"💧",name:"Hydratation",  value:"Excellente",     bar:95, color:"#00ccff"},
+      {icon:"⚗️",name:"pH Urinaire",  value:"6.5 (Parfait)",  bar:90, color:"#00ff88"},
+      {icon:"🔬",name:"Densité",      value:"Optimale",       bar:92, color:"#88ff00"},
+    ],
+    juiceIndex:0,
+    funFact:"Une urine couleur paille claire indique une hydratation parfaite. Les reins filtrent environ 180 litres de sang par jour pour produire 1 à 2 litres d'urine. C'est un travail acharné."
+  },
+  {
+    id:"good", min:51, max:75, verdictClass:"good",
+    verdict:"✅ REIN-EMENT CORRECT",
+    comment:"Pas mal ! Votre pipi fait ce qu'on lui demande. Un verre d'eau de plus et vous atteignez la perfection urinaire.",
+    conseil:"Buvez un verre d'eau de plus par jour. Votre vessie vous dira merci avec des petits papillons.",
+    metrics:[
+      {icon:"🎨",name:"Couleur",      value:"Jaune Pâle",     bar:78, color:"#ccaa00"},
+      {icon:"💧",name:"Hydratation",  value:"Correcte",       bar:72, color:"#00ccff"},
+      {icon:"⚗️",name:"pH Urinaire",  value:"7.0 (Bien)",     bar:75, color:"#88ff00"},
+      {icon:"🔬",name:"Densité",      value:"Normale",        bar:70, color:"#00ccff"},
+    ],
+    juiceIndex:2,
+    funFact:"La couleur normale de l'urine va du jaune paille au jaune foncé selon votre hydratation. Si c'est orange vif, buvez de l'eau. Maintenant."
+  },
+  {
+    id:"meh", min:26, max:50, verdictClass:"meh",
+    verdict:"⚠️ DÉSHYDRATATION EN VUE",
+    comment:"Votre pipi est un peu sombre. Il envoie un message : H₂O. Maintenant. S'il vous plaît. Ça urge un peu.",
+    conseil:"Buvez de l'eau immédiatement. Une urine trop concentrée fatigue les reins et peut provoquer des calculs rénaux. Les calculs rénaux, c'est très douloureux. Buvez.",
+    metrics:[
+      {icon:"🎨",name:"Couleur",      value:"Jaune Foncé",    bar:45, color:"#ffaa00"},
+      {icon:"💧",name:"Hydratation",  value:"Insuffisante",   bar:40, color:"#ffaa00"},
+      {icon:"⚗️",name:"pH Urinaire",  value:"Acidifié",       bar:50, color:"#ffaa00"},
+      {icon:"🔬",name:"Densité",      value:"Élevée",         bar:42, color:"#ffaa00"},
+    ],
+    juiceIndex:4,
+    funFact:"Le café et l'alcool sont diurétiques : ils vous font uriner plus que vous ne buvez. Chaque verre d'alcool devrait être suivi d'un verre d'eau. Votre moi du lendemain matin vous remerciera."
+  },
+  {
+    id:"bad", min:0, max:25, verdictClass:"bad",
+    verdict:"🚨 SOS HYDRATATION",
+    comment:"Vos reins sonnent l'alarme. Votre urine ressemble à du thé très fort. Ce n'est pas normal. Buvez de l'eau immédiatement.",
+    conseil:"Buvez de l'eau immédiatement. Si votre urine est régulièrement très foncée, consultez un médecin. Certaines colorations peuvent signaler des problèmes rénaux ou hépatiques.",
+    metrics:[
+      {icon:"🎨",name:"Couleur",      value:"Très Foncée",    bar:15, color:"#ff3366"},
+      {icon:"💧",name:"Hydratation",  value:"Critique",       bar:10, color:"#ff3366"},
+      {icon:"⚗️",name:"pH Urinaire",  value:"Très Acide",     bar:20, color:"#ff3366"},
+      {icon:"🔬",name:"Densité",      value:"Trop Élevée",    bar:12, color:"#ff3366"},
+    ],
+    juiceIndex:6,
+    funFact:"Une urine très foncée de façon persistante peut signaler une déshydratation sévère, un problème rénal ou hépatique. L'hydratation régulière est la première défense de vos reins."
+  }
+];
+
+const POOP_LOGS = [
+  "Activation des capteurs infrarouges...",
+  "Calibration du spectrographe à selles...",
+  "Détection de la masse organique...",
+  "Analyse de la consistance (échelle de Bristol)...",
+  "Scan chromatique en cours...",
+  "IA digestive v4.2 opérationnelle...",
+  "Comparaison avec 12,847,392 caca référencés...",
+  "Calcul de l'indice de flottaison...",
+  "Analyse du microbiome ambiant...",
+  "Génération du rapport de santé...",
+];
+
+const PEE_LOGS = [
+  "Activation du spectromètre urinaire...",
+  "Calibration du pH-mètre quantique...",
+  "Mesure de la densité moléculaire...",
+  "Analyse chromométrique de la teinte...",
+  "Scan des biomarqueurs rénaux...",
+  "IA hydratation v4.2 opérationnelle...",
+  "Comparaison avec 8,234,891 échantillons...",
+  "Calcul de l'osmolarité urinaire...",
+  "Évaluation de la fonction rénale...",
+  "Génération du rapport de santé...",
+];
+
+const BRISTOL_TYPES = [
+  {num:1,emoji:'🪨',name:'Type 1 — Séparé & Dur',       desc:'Petites boules dures. Constipation sévère.',    color:'#ff3366'},
+  {num:2,emoji:'🥚',name:'Type 2 — Boudiné & Grumeleux', desc:'Saucisse bosselée. Constipation légère.',        color:'#ff6633'},
+  {num:3,emoji:'🌭',name:'Type 3 — Fissurée',            desc:'Saucisse avec craquelures en surface.',          color:'#ffaa00'},
+  {num:4,emoji:'🍌',name:'Type 4 — Lisse & Douce',       desc:'Saucisse lisse. LE TYPE IDÉAL.',                 color:'#00ff88'},
+  {num:5,emoji:'🫧',name:'Type 5 — Morceaux Mous',       desc:'Morceaux mous aux bords nets.',                  color:'#ffaa00'},
+  {num:6,emoji:'💧',name:'Type 6 — Bouillie',            desc:'Morceaux irréguliers. Diarrhée légère.',         color:'#ff6633'},
+  {num:7,emoji:'🌊',name:'Type 7 — Liquide',             desc:'Entièrement liquide. Diarrhée sévère.',          color:'#ff3366'},
+];
+
+const JUICES = [
+  {emoji:'💧',name:'Eau Pure',       color:'#dff0f8',textColor:'#90cce0',hydration:'Parfaitement hydraté',  glow:'rgba(160,220,255,0.4)'},
+  {emoji:'🍋',name:'Citron pressé',  color:'#f5f0a0',textColor:'#c4b020',hydration:'Très bonne hydrat.',   glow:'rgba(210,200,50,0.35)'},
+  {emoji:'🍐',name:'Jus de Poire',   color:'#cfe07a',textColor:'#88b030',hydration:'Bonne hydratation',   glow:'rgba(150,200,50,0.35)'},
+  {emoji:'🍎',name:'Jus de Pomme',   color:'#d4b060',textColor:'#a87820',hydration:'Hydrat. correcte',    glow:'rgba(190,150,30,0.35)'},
+  {emoji:'🍑',name:"Jus d'Abricot",  color:'#e0882a',textColor:'#b05010',hydration:'Un peu déshydraté',   glow:'rgba(210,120,30,0.35)'},
+  {emoji:'🍊',name:"Jus d'Orange",   color:'#d86010',textColor:'#a03800',hydration:'Déshydraté !',        glow:'rgba(200,90,10,0.35)'},
+  {emoji:'🧃',name:'Jus de Raisin',  color:'#923808',textColor:'#702000',hydration:'Très déshydraté !',   glow:'rgba(150,50,5,0.35)'},
+  {emoji:'☕',name:'Café serré',     color:'#321408',textColor:'#703010',hydration:'SOS Hydratation 🚨',  glow:'rgba(80,20,5,0.35)'},
+];
+
+/* ================================================================
+   EQUAL PROBABILITY: pick 1 of 4 categories at random (25% each),
+   then pick a score within that category's range.
+================================================================ */
+function getRandomResult(dataset) {
+  const cats = ['great','good','meh','bad'];
+  const chosen = cats[Math.floor(Math.random() * 4)];
+  const result = dataset.find(d => d.id === chosen);
+  const score  = result.min + Math.floor(Math.random() * (result.max - result.min + 1));
+  return { result, score };
+}
+
+/* ================================================================ UI */
+function selectType(type) {
+  selectedType = type;
+  document.getElementById('btnPoop').classList.toggle('selected', type==='poop');
+  document.getElementById('btnPee').classList.toggle('selected',  type==='pee');
+  document.getElementById('analyzeBtn').disabled = false;
+  const col = type==='poop' ? 'rgba(139,69,19,0.5)' : 'rgba(255,215,0,0.5)';
+  document.querySelectorAll('.bubble').forEach(b => b.style.background = col);
+}
+
+function startAnalysis() {
+  if (!selectedType) return;
+
+  document.getElementById('toiletWrap').classList.add('active');
+  document.getElementById('scanBeam').classList.add('scanning');
+  document.querySelectorAll('.bubble').forEach(b => b.classList.add('active'));
+  document.getElementById('loadingPanel').classList.add('show');
+  document.getElementById('resultsPanel').classList.remove('show');
+  document.getElementById('introPlaceholder').style.display = 'none';
+  document.getElementById('analyzeBtn').disabled = true;
+
+  const logs  = selectedType==='poop' ? POOP_LOGS : PEE_LOGS;
+  const title = selectedType==='poop' ? '💩 ANALYSE DES SELLES...' : '🫗 ANALYSE URINAIRE...';
+  document.getElementById('loadingTitle').textContent = title;
+
+  const progressBar  = document.getElementById('progressBar');
+  const logContainer = document.getElementById('logMessages');
+  logContainer.innerHTML = '';
+
+  let progress=0, logIdx=0;
+  const inc = 100 / (4000/80);
+
+  const tick = setInterval(() => {
+    progress = Math.min(100, progress + inc + Math.random()*inc*0.5);
+    progressBar.style.width = progress+'%';
+    const exp = Math.floor((progress/100)*logs.length);
+    if (exp > logIdx && logIdx < logs.length) {
+      const l = document.createElement('div');
+      l.className='log-line'; l.textContent='> '+logs[logIdx++];
+      logContainer.appendChild(l); logContainer.scrollTop=logContainer.scrollHeight;
+    }
+    if (progress>=100) { clearInterval(tick); setTimeout(showResults, 400); }
+  }, 80);
+}
+
+function showResults() {
+  document.getElementById('toiletWrap').classList.remove('active');
+  document.getElementById('scanBeam').classList.remove('scanning');
+  document.querySelectorAll('.bubble').forEach(b => b.classList.remove('active'));
+  document.getElementById('loadingPanel').classList.remove('show');
+
+  const dataset = selectedType==='poop' ? POOP_DATA : PEE_DATA;
+  const { result, score } = getRandomResult(dataset);
+
+  // Score animation
+  const scoreEl = document.getElementById('scoreNumber');
+  scoreEl.className = 'score-number '+result.verdictClass;
+  let d=0;
+  const si = setInterval(()=>{ d=Math.min(score,d+Math.ceil(score/30)); scoreEl.textContent=d; if(d>=score){scoreEl.textContent=score;clearInterval(si);} },40);
+
+  document.getElementById('scoreVerdict').textContent = result.verdict;
+  document.getElementById('scoreVerdict').style.color = getColor(result.verdictClass);
+  document.getElementById('scoreComment').textContent = result.comment;
+
+  // Metrics
+  const grid = document.getElementById('metricsGrid'); grid.innerHTML='';
+  result.metrics.forEach((m,i)=>{
+    const c=document.createElement('div'); c.className='metric-card';
+    c.innerHTML=`<div class="metric-icon">${m.icon}</div><div class="metric-name">${m.name}</div><div class="metric-value" style="color:${m.color}">${m.value}</div><div class="metric-bar-wrap"><div class="metric-bar" id="mb${i}" style="background:${m.color}"></div></div>`;
+    grid.appendChild(c);
+    setTimeout(()=>{ document.getElementById('mb'+i).style.width=m.bar+'%'; },200+i*100);
+  });
+
+  // Conseil
+  const cp=document.getElementById('conseilPanel'), bc=getColor(result.verdictClass);
+  cp.style.borderColor=bc+'44'; cp.style.background=`rgba(${rgb(bc)},0.05)`;
+  document.getElementById('conseilTitle').style.color=bc;
+  document.getElementById('conseilText').textContent=result.conseil;
+
+  // === BRISTOL (caca) ===
+  const bPanel=document.getElementById('bristolPanel'), bScale=document.getElementById('bristolScale');
+  const jPanel=document.getElementById('juicePanel'),   jGrid =document.getElementById('juiceGrid');
+
+  if (selectedType==='poop') {
+    jPanel.style.display='none';
+    bPanel.style.display='block';
+    bScale.innerHTML='';
+    BRISTOL_TYPES.forEach(t=>{
+      const active=t.num===result.bristolType;
+      const item=document.createElement('div');
+      item.className='bristol-item'+(active?' active-type':'');
+      if(active){item.style.borderColor=t.color+'55';item.style.boxShadow=`0 0 14px ${t.color}22`;}
+      item.innerHTML=`<div class="bristol-num" style="${active?'color:#fff':''}">${t.num}</div><div class="bristol-visual">${t.emoji}</div><div class="bristol-info"><div class="bristol-name" style="${active?'color:'+t.color:''}">${t.name}</div><div class="bristol-desc">${t.desc}</div></div><div class="bristol-dot" style="background:${t.color}${active?'':'55'}"></div>`;
+      if(active){
+        const badge=document.createElement('span');
+        badge.style.cssText=`position:absolute;right:11px;font-family:'Orbitron',monospace;font-size:0.52rem;letter-spacing:2px;font-weight:700;color:${t.color};animation:pulse-text 1.5s ease infinite alternate;`;
+        badge.textContent='◀ VOUS'; item.appendChild(badge);
+      }
+      bScale.appendChild(item);
+    });
+  }
+
+  // === JUICE (pipi) ===
+  if (selectedType==='pee') {
+    bPanel.style.display='none';
+    jPanel.style.display='block';
+    jGrid.innerHTML='';
+    const mi=result.juiceIndex;
+    JUICES.forEach((j,idx)=>{
+      const isMatch=idx===mi, isClose=!isMatch&&Math.abs(idx-mi)===1;
+      const card=document.createElement('div');
+      card.className='juice-card'+(isMatch?' juice-match':isClose?' juice-close':'');
+      if(isMatch){card.style.borderColor=j.textColor;card.style.boxShadow=`0 0 20px ${j.glow},inset 0 0 10px ${j.glow}`;card.style.background=`rgba(${rgb(j.color)},0.07)`;}
+      const id='jg'+idx;
+      card.innerHTML=`
+        ${isMatch?'<div class="juice-match-badge">✓ VOTRE PIPI</div>':''}
+        <div class="juice-glass">
+          <svg viewBox="0 0 44 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M6 4 L10 52 L34 52 L38 4 Z" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" stroke-linejoin="round"/>
+            <clipPath id="${id}"><path d="M7 4 L11 52 L33 52 L37 4 Z"/></clipPath>
+            <rect x="7" y="14" width="30" height="38" fill="${j.color}" clip-path="url(#${id})" opacity="${isMatch?'0.95':'0.5'}"/>
+            <rect x="10" y="18" width="4" height="18" rx="2" fill="rgba(255,255,255,0.2)" clip-path="url(#${id})" opacity="${isMatch?'0.5':'0.12'}"/>
+            ${isMatch?`<circle cx="20" cy="44" r="2" fill="rgba(255,255,255,0.3)" clip-path="url(#${id})"/><circle cx="27" cy="40" r="1.5" fill="rgba(255,255,255,0.25)" clip-path="url(#${id})"/><rect x="28" y="1" width="3" height="34" rx="1.5" fill="${j.textColor}" opacity="0.9"/>`:''}
+          </svg>
+        </div>
+        <div style="font-size:0.95rem;margin-bottom:3px">${j.emoji}</div>
+        <div class="juice-name">${j.name}</div>
+        <div class="juice-hydration" style="color:${isMatch?j.textColor:'rgba(255,255,255,0.24)'}">${j.hydration}</div>`;
+      jGrid.appendChild(card);
+    });
+  }
+
+  document.getElementById('funFactText').textContent = result.funFact;
+  document.getElementById('resultsPanel').classList.add('show');
+  document.getElementById('rightPanel').scrollTop=0;
+
+  const emo = selectedType==='poop' ? ['💩','🔬','💎','⚡','🚽'] : ['🫗','💧','🔬','⚡','🚽'];
+  for(let i=0;i<6;i++) setTimeout(()=>spawnEmoji(emo[Math.floor(Math.random()*emo.length)]),i*200);
+}
+
+function getColor(c) { return {great:'#00ff88',good:'#88ff00',meh:'#ffaa00',bad:'#ff3366'}[c]||'#00ff88'; }
+
+function rgb(hex) {
+  const r=/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return r?`${parseInt(r[1],16)},${parseInt(r[2],16)},${parseInt(r[3],16)}`:'0,255,136';
+}
+
+function spawnEmoji(e) {
+  const el=document.createElement('div'); el.className='emoji-float'; el.textContent=e;
+  el.style.left=(15+Math.random()*70)+'vw'; el.style.bottom='10vh';
+  document.body.appendChild(el); setTimeout(()=>el.remove(),3000);
+}
+
+function reset() {
+  selectedType=null;
+  document.getElementById('btnPoop').classList.remove('selected');
+  document.getElementById('btnPee').classList.remove('selected');
+  document.getElementById('analyzeBtn').disabled=true;
+  document.getElementById('resultsPanel').classList.remove('show');
+  document.getElementById('loadingPanel').classList.remove('show');
+  document.getElementById('progressBar').style.width='0%';
+  document.getElementById('logMessages').innerHTML='';
+  document.getElementById('bristolPanel').style.display='none';
+  document.getElementById('juicePanel').style.display='none';
+  document.getElementById('introPlaceholder').style.display='flex';
+  document.getElementById('rightPanel').scrollTop=0;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>
